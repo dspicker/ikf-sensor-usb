@@ -18,8 +18,10 @@ for port in comports:
         #print(f"hwid {port.hwid}")
 
 print(f'\n### Using device "{my_comport.description}" at {my_comport.device} \n')
-        
+print("### Testing connection...")
 ser = serial.Serial(my_comport.device, 9600)
+line1 = ser.readline().decode().strip()
+time.sleep(0.5)
 line1 = ser.readline().decode().strip()
 #print(line1)
 if "$ T1: " not in line1:
@@ -66,7 +68,7 @@ try:
 except KeyboardInterrupt:
     out_file.close()
     ser.close()
-    print("### Keyboard Interrupt. Exit.")
+    print("\n### Keyboard Interrupt. Exit.")
     sys.exit()
 
 
