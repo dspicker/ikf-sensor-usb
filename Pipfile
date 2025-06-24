@@ -5,6 +5,8 @@ name = "pypi"
 
 [packages]
 pyserial = "*"
+pandas = "*"
+matplotlib = "*"
 
 [dev-packages]
 
