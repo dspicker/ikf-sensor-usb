@@ -6,7 +6,7 @@ import serial
 import serial.tools.list_ports
 import serial.tools.list_ports_common
 
-CSV_HEADER = "Epoch,Time,Temperature C,Pressure hPa"
+CSV_HEADER = "Epoch,Time,Temperature C,Pressure hPa,Humidity %"
 
 
 def prepare_csv(csv_fullpath: str):
@@ -85,16 +85,19 @@ def main():
 
             x = x.decode().strip()
             #print(x)
-            regex_res = re.search(r"\$ T1:\s+(\S*) P1:\s+(\S*) RH1:", x)
+            regex_res = re.search(r"\$ T1:\s+(\S*) P1:\s+(\S*) RH1:\s+(\S*) T2:", x)
             temp_str = ""
             press_str = ""
+            humi_str = ""
             if regex_res:
                 temp_str = regex_res.group(1)
                 temp_str = f"{float(temp_str):05.2f}"
                 press_str = regex_res.group(2)
                 press_str = f"{float(press_str):07.2f}"
-                out_file.write(f"{epoch},{time_str},{temp_str},{press_str}\n")
-            print(f"{epoch}, {time_str}, {temp_str}, {press_str}")
+                humi_str = regex_res.group(3)
+                humi_str = f"{float(humi_str):06.2f}"
+                out_file.write(f"{epoch},{time_str},{temp_str},{press_str},{humi_str}\n")
+            print(f"{epoch}, {time_str}, {temp_str} C, {press_str} mbar, {humi_str} %")
 
     except KeyboardInterrupt:
         out_file.close()
