@@ -6,7 +6,7 @@ import serial
 import serial.tools.list_ports
 import serial.tools.list_ports_common
 
-CSV_HEADER = "Epoch,Time,Temperature C,Pressure hPa,Humidity %"
+CSV_HEADER = "Time,Temperature C,Pressure hPa,Humidity %"
 
 
 def prepare_csv(csv_fullpath: str):
@@ -56,7 +56,7 @@ def main():
     csv_fullpath = os.path.join(os.path.abspath(os.getcwd()), csv_filename)
     prepare_csv(csv_fullpath)
 
-    out_file = open(csv_fullpath, "a", encoding="utf-8")
+    out_file = open(csv_fullpath, "a", encoding="utf-8", buffering=1)
 
     print("### Start reading sensor data. Stop with < Ctrl-C > ")
     print(f"### Writing to file: {csv_fullpath}")
@@ -81,7 +81,7 @@ def main():
                 continue
 
             time_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-            epoch = time.mktime(time.localtime())
+            #epoch = time.mktime(time.localtime())
 
             x = x.decode().strip()
             #print(x)
@@ -96,8 +96,8 @@ def main():
                 press_str = f"{float(press_str):07.2f}"
                 humi_str = regex_res.group(3)
                 humi_str = f"{float(humi_str):06.2f}"
-                out_file.write(f"{epoch},{time_str},{temp_str},{press_str},{humi_str}\n")
-            print(f"{epoch}, {time_str}, {temp_str} C, {press_str} mbar, {humi_str} %")
+                out_file.write(f"{time_str},{temp_str},{press_str},{humi_str}\n")
+            print(f"{time_str}, {temp_str} C, {press_str} mbar, {humi_str} %")
 
     except KeyboardInterrupt:
         out_file.close()
