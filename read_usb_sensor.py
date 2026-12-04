@@ -1,7 +1,8 @@
-import time
-import sys
 import os.path
 import re
+import sys
+import time
+
 import serial
 import serial.tools.list_ports
 import serial.tools.list_ports_common
@@ -37,7 +38,7 @@ def main():
         if port.vid :
             my_comport = port
             #print(f"VID {port.vid} PID {port.pid} serial {port.serial_number} \
-    #loc {port.location} manufacturer {port.manufacturer} product {port.product} interface {port.interface}")
+#loc {port.location} manufacturer {port.manufacturer} product {port.product} interface {port.interface}")
             #print(f"hwid {port.hwid}")
 
     print(f'\n### Using device "{my_comport.description}" at {my_comport.device} \n')
