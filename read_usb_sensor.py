@@ -1,4 +1,6 @@
-import os.path
+import datetime
+import logging
+import os
 import re
 import sys
 import time
@@ -6,70 +8,65 @@ import time
 import serial
 import serial.tools.list_ports
 import serial.tools.list_ports_common
+from dotenv import load_dotenv
 
-CSV_HEADER = "Time,Temperature C,Pressure hPa,Humidity %"
+from csv_file_sink import CsvSink
 
-
-def prepare_csv(csv_fullpath: str):
-    """Try to open the csv file. Does nothing if it's already there.
-    Creates the file and inserts the header, otherwise.
-
-    Args:
-        csv_fullpath (str): absolute path to the csv file
-    """
-    try:
-        csv_file = open(csv_fullpath, "x", newline='', encoding='utf-8')
-    except FileExistsError:
-        return
-    except PermissionError as exc:
-        print(exc)
-    else:
-        with csv_file:
-            csv_file.write(f"{CSV_HEADER}\n")
+# -------- Logging --------
+LOG = logging.getLogger("usb_sensor")
+LOG.setLevel("INFO")
+logging.captureWarnings(True)
+log_formatter = logging.Formatter("%(asctime)s [ %(levelname)8s ] %(message)s ")
+log_terminal_handler = logging.StreamHandler(sys.stdout)
+log_terminal_handler.setFormatter(log_formatter)
+log_terminal_handler.setLevel(1)
+LOG.addHandler(log_terminal_handler)
 
 
-def main():
+def init_serial_connection():
     comports = serial.tools.list_ports.comports()
 
     my_comport = serial.tools.list_ports_common.ListPortInfo("")
-    print("### Found the following com ports ")
+    LOG.debug("| Found the following com ports: ")
     for port in comports:
-        print(f"    {port}")
-        if port.vid :
+        LOG.debug(f"|     {port}")
+        if port.vid:
             my_comport = port
-            #print(f"VID {port.vid} PID {port.pid} serial {port.serial_number} \
-#loc {port.location} manufacturer {port.manufacturer} product {port.product} interface {port.interface}")
-            #print(f"hwid {port.hwid}")
 
-    print(f'\n### Using device "{my_comport.description}" at {my_comport.device} \n')
+    LOG.info(f'Using device "{my_comport.description}" at {my_comport.device}')
     ser = serial.Serial(my_comport.device, 9600)
-    
-    print("### Testing connection...")
+
+    LOG.info("Testing connection...")
     test_str = "$ T1: "
     if test_str not in ser.readline().decode().strip():
         time.sleep(0.5)
         if test_str not in ser.readline().decode().strip():
-            print("Error, wrong USB device or sensor not sending data.")
-            sys.exit()
+            LOG.error("Error, wrong USB device or sensor not sending data.")
+            raise serial.SerialException("Initialising USB connection failed.")
+    LOG.info("... success!")
+    return ser
 
 
-    csv_filename = "sensordaten.csv"
-    csv_fullpath = os.path.join(os.path.abspath(os.getcwd()), csv_filename)
-    prepare_csv(csv_fullpath)
+def main():
+    load_dotenv()
+    CSV_DATA_PATH = os.environ.get("CSV_DATA_PATH", "data")
 
-    out_file = open(csv_fullpath, "a", encoding="utf-8", buffering=1)
+    ser = init_serial_connection()
 
-    print("### Start reading sensor data. Stop with < Ctrl-C > ")
-    print(f"### Writing to file: {csv_fullpath}")
-    print(CSV_HEADER)
+    filesink = CsvSink(CSV_DATA_PATH)
+    LOG.info(f"CSV output directory: {CSV_DATA_PATH}")
+
+    LOG.info("Now reading sensor data. Stop with < Ctrl-C > ")
+    LOG.debug("Timestamp, Temperature, Pressure, Humidity")
+
     try:
         while True:
             try:
                 x = ser.readline()
             except serial.SerialException as exc:
-                print("# USB connection error:")
-                print(exc)
-                print("# Trying again in 10 sec.\n")
+                LOG.error("# USB connection error:")
+                LOG.error(exc)
+                LOG.error("# Trying again in 10 sec.")
                 ser.close()
                 time.sleep(10.0)
                 try:
@@ -77,39 +74,34 @@ def main():
                 except serial.SerialException:
                     pass
                 else:
-                    print("# Success! Continue reading sensor data ")
-                    print(CSV_HEADER)
+                    LOG.info("# Success! Continue reading sensor data ")
                 continue
 
-            time_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-            #epoch = time.mktime(time.localtime())
+            timestamp = datetime.datetime.now()
 
             x = x.decode().strip()
-            #print(x)
             regex_res = re.search(r"\$ T1:\s+(\S*) P1:\s+(\S*) RH1:\s+(\S*) T2:", x)
-            temp_str = ""
-            press_str = ""
-            humi_str = ""
+            temp_val = 0.0
+            press_val = 0.0
+            humi_val = 0.0
             if regex_res:
-                temp_str = regex_res.group(1)
-                temp_str = f"{float(temp_str):05.2f}"
-                press_str = regex_res.group(2)
-                press_str = f"{float(press_str):07.2f}"
-                humi_str = regex_res.group(3)
-                humi_str = f"{float(humi_str):06.2f}"
-                out_file.write(f"{time_str},{temp_str},{press_str},{humi_str}\n")
-            print(f"{time_str}, {temp_str} C, {press_str} mbar, {humi_str} %")
+                temp_val = float(regex_res.group(1))
+                press_val = float(regex_res.group(2))
+                humi_val = float(regex_res.group(3))
+                filesink.write_row(timestamp, temp_val, press_val, humi_val)
+                LOG.debug(
+                    f"{timestamp.isoformat(' ')}, {temp_val:05.2f} C, {press_val:07.2f} mbar, {humi_val:06.2f} %"
+                )
+            else:
+                LOG.error("Regex could not find env data in serial input.")
 
     except KeyboardInterrupt:
-        out_file.close()
+        filesink.close()
         ser.close()
-        print("\n### Keyboard Interrupt. Exit.")
+        LOG.info("Keyboard Interrupt. Exit.")
         sys.exit()
 
 
 if __name__ == "__main__":
-    abspath = os.path.abspath(__file__)
-    dname = os.path.dirname(abspath)
-    os.chdir(dname)
-
+    # LOG.setLevel("DEBUG")
     main()

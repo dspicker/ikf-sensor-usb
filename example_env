@@ -1,0 +1,7 @@
+# Rename this file to ".env" and insert the right values
+INFLUX_URL=http://localhost:8086
+INFLUX_TOKEN=dein-logger-token
+INFLUX_ORG=labor
+INFLUX_BUCKET=messdaten
+
+CSV_DATA_PATH=/path/to/data/directory
