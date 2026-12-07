@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import time
+from zoneinfo import ZoneInfo
 
 import serial
 import serial.tools.list_ports
@@ -11,6 +12,7 @@ import serial.tools.list_ports_common
 from dotenv import load_dotenv
 
 from csv_file_sink import CsvSink
+from influx_db_sink import InfluxSink
 
 # -------- Logging --------
 LOG = logging.getLogger("usb_sensor")
@@ -55,6 +57,7 @@ def main():
 
     filesink = CsvSink(CSV_DATA_PATH)
     LOG.info(f"CSV output directory: {CSV_DATA_PATH}")
+    dbsink = InfluxSink()
 
     LOG.info("Now reading sensor data. Stop with < Ctrl-C > ")
     LOG.debug("Timestamp, Temperature, Pressure, Humidity")
@@ -77,7 +80,9 @@ def main():
                     LOG.info("# Success! Continue reading sensor data ")
                 continue
 
-            timestamp = datetime.datetime.now()
+            # Get the local timezone:
+            tz_info = datetime.datetime.now().astimezone().tzinfo
+            timestamp = datetime.datetime.now(tz=tz_info)
 
             x = x.decode().strip()
             regex_res = re.search(r"\$ T1:\s+(\S*) P1:\s+(\S*) RH1:\s+(\S*) T2:", x)
@@ -89,6 +94,7 @@ def main():
                 press_val = float(regex_res.group(2))
                 humi_val = float(regex_res.group(3))
                 filesink.write_row(timestamp, temp_val, press_val, humi_val)
+                dbsink.write_row(timestamp, temp_val, press_val, humi_val)
                 LOG.debug(
                     f"{timestamp.isoformat(' ')}, {temp_val:05.2f} C, {press_val:07.2f} mbar, {humi_val:06.2f} %"
                 )
@@ -97,6 +103,7 @@ def main():
 
     except KeyboardInterrupt:
         filesink.close()
+        dbsink.close()
         ser.close()
         LOG.info("Keyboard Interrupt. Exit.")
         sys.exit()
