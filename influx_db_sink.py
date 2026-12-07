@@ -30,13 +30,14 @@ LOG = logging.getLogger("usb_sensor")
 
 
 class InfluxSink:
-    def __init__(self):
+    def __init__(self, location_tag: str = "somewhere"):
         # self._buffer = Path(BUFFER_PATH) / "usb_influx_sink_buffer.csv"
         # self._buffer.mkdir(parents=True, exist_ok=True)
         self.client = influxdb_client.InfluxDBClient(
             url=URL, token=TOKEN, org=ORG, timeout=5000
         )
         self.write_api = self.client.write_api(write_options=SYNCHRONOUS)
+        self.location = location_tag
         LOG.info("InfluxDB data sink initialised")
 
     def _send(self, lines):
@@ -47,7 +48,7 @@ class InfluxSink:
         )
 
     def write_row(
-        self, timestamp: datetime, temp: float, pressure: float, humidity: float
+        self, timestamp: datetime, temp: float, pressure: float, humidity: float, tag_dev:str = "pht sensor"
     ):
         """Write one row of datapoints to the database
 
@@ -57,10 +58,10 @@ class InfluxSink:
             pressure (float): Atmospheric pressure in mbar / hPa
             humidity (float): Relative humidity in %
         """
-        loc_tag_str = "office"
         point = (
             influxdb_client.Point("usb_env_sensor")
-            .tag("location", loc_tag_str)
+            .tag("location", self.location)
+            .tag("device", tag_dev)
             .field("temperature_c", temp)
             .field("pressure_mbar", pressure)
             .field("humidity_rel", humidity)
