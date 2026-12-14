@@ -57,7 +57,7 @@ def main():
     filesink1 = CsvSink(CSV_DATA_PATH, "env_1")
     filesink2 = CsvSink(CSV_DATA_PATH, "env_2")
     LOG.info(f"CSV output directory: {CSV_DATA_PATH}")
-    dbsink = InfluxSink("office")
+    dbsink = InfluxSink("HADES-Cave")
 
     LOG.info("Now reading sensor data. Stop with < Ctrl-C > ")
     LOG.debug("Timestamp, Temperature, Pressure, Humidity")
